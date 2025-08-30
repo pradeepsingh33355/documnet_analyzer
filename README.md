@@ -3,13 +3,22 @@
 This project implements an API that:
 - accepts PDF/DOCX uploads,
 - assesses them against English writing guidelines (grammar, clarity, readability),
+- once grammer rules are assessed.LLM is called to check the guidelines(comany-specific)
 - optionally produces a guideline-compliant corrected document for download.
+  
+# Features
+Grammar correction using OpenAI
+Document extraction using PyMuPDF
+checks the grammer for LnguageTool server endpoint
+API endpoint for document analysis
 
-## Features
-- **Upload** PDF/DOCX (`/upload`)
-- **Assess** compliance report (`/assess/{doc_id}`)
-- **Correct** the document and **download** (`/correct/{doc_id}`)
-- Basic **unit tests**
+
+## Requirements
+Python 3.8+
+python-docx
+pymupdf
+OpenAI API key
+LanguageTool
 
 ## Tech
 FastAPI, PyMuPDF, python-docx, language-tool-python, textstat
@@ -20,6 +29,7 @@ FastAPI, PyMuPDF, python-docx, language-tool-python, textstat
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+ava -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081(for ubuntu)
 uvicorn app.main:app --reload
 ```
 
@@ -34,13 +44,10 @@ LANGUAGETOOL_URL=http://localhost:8081
 Multipart form: `file` (pdf/docx)
 
 **Response**
-```json
 {
-  "doc_id": "uuid",
-  "filename": "file.docx",
-  "chars": 12345,
-  "words": 2345,
-  "preview": "first 300 chars..."
+    "status": "uploaded",
+    "saved_as": "plotly_charts_2.docx",
+    "path": "app/storage/original_file/plotly_charts_2.docx"
 }
 ```
 
@@ -48,38 +55,58 @@ Multipart form: `file` (pdf/docx)
 Returns compliance report:
 ```json
 {
-  "doc_id": "...",
-  "overall": "Needs Improvement",
-  "scores": {
-    "grammar_issues": 12,
-    "flesch_reading_ease": 55.3,
-    "avg_sentence_length": 23.4
-  },
-  "issues": [
-    {"message": "...", "offset": 120, "length": 5, "rule": "UPPERCASE_SENTENCE_START"}
-  ],
-  "guideline_notes": [
-    "Aim for Flesch Reading Ease >= 60",
-    "Keep average sentence length <= 20 words"
-  ]
+    "doc_id": "6",
+    "overall": "Mostly Compliant",
+    "issues": [
+        {
+            "message": "Possible spelling mistake found.",
+            "offset": 609,
+            "length": 7,
+            "context": {
+                "text": "...int in any Python web framework (Flask, FastAPI, Django, etc.) to  accept PDF or Word d...",
+                "offset": 43,
+                "length": 7
+            },
+            "rule": "MORFOLOGIK_RULE_EN_US"
+        },
+        {
+            "message": "Possible spelling mistake found.",
+            "offset": 1709,
+            "length": 7,
+            "context": {
+                "text": "...   - Use a Python framework like Flask, FastAPI, or Django.  - Ensure efficient and sec...",
+                "offset": 43,
+                "length": 7
+            },
+            "rule": "MORFOLOGIK_RULE_EN_US"
+        },
+        {
+            "message": "Possible spelling mistake found.",
+            "offset": 1916,
+            "length": 5,
+            "context": {
+                "text": "... Utilize NLP models such as OpenAI GPT, spaCy, or LanguageTool for guideline checking...",
+                "offset": 43,
+                "length": 5
+            },
+            "rule": "MORFOLOGIK_RULE_EN_US"
+        }
+    ],
+    "guideline_notes": [
+        "Aim for Flesch Reading Ease >= 60 (higher is easier).",
+        "Keep average sentence length <= 20 words.",
+        "Avoid grammar and spelling mistakes.",
+        "Prefer active voice and clear phrasing (heuristic)."
+    ]
 }
 ```
 
 ### POST /correct/{doc_id}
 Optional JSON body:
 ```json
-{
-  "target_reading_ease": 60,
-  "max_sentence_length": 20,
-  "tone": "neutral|formal|simple"
-}
+
 ```
 Returns a corrected `.docx` file as attachment.
 
-## Testing
-```bash
-pytest -q
-```
 
-## Notes
-- If `OPENAI_API_KEY` is set, the service will attempt to use OpenAI for higher-quality rewrites; otherwise it falls back to rule-based corrections via LanguageTool + heuristics.
+```
